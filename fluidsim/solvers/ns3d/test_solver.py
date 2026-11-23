@@ -818,4 +818,6 @@ class TestCFLDealiasing(TestSimulBase):
         expected = time_stepping.CFL / (coef * freq_dx)
         assert np.isclose(time_stepping.deltat, expected)
         # compared to the former CFL based on the grid spacing
-        assert np.isclose(time_stepping.deltat * coef, time_stepping.CFL / freq_dx)
+        assert np.isclose(
+            time_stepping.deltat * coef, time_stepping.CFL / freq_dx
+        )
