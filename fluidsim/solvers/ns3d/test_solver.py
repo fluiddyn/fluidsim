@@ -401,7 +401,7 @@ class TestOutput(TestSimulBase):
         sim3.output.phys_fields.animate(
             "vx",
             dt_frame_in_sec=1e-6,
-            dt_equations=0.3,
+            dt_equations=0.2,
             repeat=False,
             clim=(-1, 1),
             save_file=False,
@@ -770,3 +770,54 @@ class TestForcingMilestonePeriodicUniform(TestForcingMilestone):
     def test_milestone(self):
         super().test_milestone()
         self.sim.forcing.get_info()
+
+
+class TestCFLDealiasing(TestSimulBase):
+    @classmethod
+    def init_params(cls):
+        params = super().init_params()
+        params.time_stepping.USE_CFL = True
+        params.time_stepping.deltat_max = 1e3
+        # anisotropic grid spacing to test each direction separately
+        params.oper.Lz = 2 * params.oper.Lz
+        return params
+
+    def test_lengths_cfl(self):
+        sim = self.sim
+        oper = sim.oper
+        coef = sim.params.oper.coef_dealiasing
+        lengths = sim.time_stepping._lengths_cfl
+        for letter in "xyz":
+            kmax = (
+                coef
+                * getattr(oper, "deltak" + letter)
+                * getattr(oper, "n" + letter)
+                / 2
+            )
+            assert np.isclose(lengths["delta" + letter], pi / kmax)
+            assert np.isclose(
+                lengths["delta" + letter], getattr(oper, "delta" + letter) / coef
+            )
+
+    def test_deltat_uses_kmax(self):
+        sim = self.sim
+        oper = sim.oper
+        time_stepping = sim.time_stepping
+        coef = sim.params.oper.coef_dealiasing
+
+        X, Y, Z = oper.get_XYZ_loc()
+        ones = np.ones_like(X)
+        sim.state.init_statephys_from(vx=1.0 * ones, vy=2.0 * ones, vz=3.0 * ones)
+        sim.state.statespect_from_statephys()
+
+        # force the update of deltat (changes smaller than 2% are ignored)
+        time_stepping.deltat = 1e3
+        time_stepping.compute_time_increment_CLF()
+
+        freq_dx = 1.0 / oper.deltax + 2.0 / oper.deltay + 3.0 / oper.deltaz
+        expected = time_stepping.CFL / (coef * freq_dx)
+        assert np.isclose(time_stepping.deltat, expected)
+        # compared to the former CFL based on the grid spacing
+        assert np.isclose(
+            time_stepping.deltat * coef, time_stepping.CFL / freq_dx
+        )
