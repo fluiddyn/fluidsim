@@ -791,6 +791,8 @@ class KolmoLaw(SpecificOutput):
         theory=False,
         ani_param=1,
         divJ=None,
+        min_iso=0.9,
+        max_iso=1.1,
         rescale_vaxis=False,
         normalization=None,
         cmap="plasma",
@@ -921,7 +923,7 @@ class KolmoLaw(SpecificOutput):
         if ani_param is None:
             if divJ is None:
                 raise ValueError("divJ or ani_param should be not None")
-            inertial_range = (divJ >= 0.9) & (divJ <= 1.1)
+            inertial_range = (divJ >= min_iso) & (divJ <= max_iso)
 
         def _plot(
             j_v,
@@ -1101,17 +1103,40 @@ class KolmoLaw(SpecificOutput):
                     pos_x, pos_y = Theta, log_R
                     save_name_file += "_polar"
                 else:
-                    pos_x, pos_y = (
-                        RH_sub[::ratio_vectors, ::ratio_vectors],
-                        RV_sub[::ratio_vectors, ::ratio_vectors],
+                    alpha_ani = aniso_param if rescale_vaxis else 1.0
+
+                    angles_vec = np.radians(np.arange(5, 90, 5))
+                    y_max = axis_max * alpha_ani
+
+                    r_max_frame = np.hypot(axis_max, y_max)
+                    radii = np.linspace(axis_min, r_max_frame, num_vectors)
+                    Rg, Tg = np.meshgrid(radii, angles_vec)
+                    pos_x = (Rg * np.cos(Tg)).ravel()
+                    pos_y = (Rg * np.sin(Tg)).ravel()
+
+                    inside = (
+                        (pos_x >= axis_min)
+                        & (pos_x <= axis_max)
+                        & (pos_y >= axis_min * alpha_ani)
+                        & (pos_y <= y_max)
                     )
-                    j_h_plot, j_v_plot = (
-                        j_h_plot[::ratio_vectors, ::ratio_vectors],
-                        j_v_plot[::ratio_vectors, ::ratio_vectors],
+                    pos_x, pos_y = pos_x[inside], pos_y[inside]
+
+                    rh_t = pos_x
+                    rv_t = pos_y / alpha_ani
+
+                    rh_axis = RH_sub[0, :]
+                    rv_axis = RV_sub[:, 0]
+                    ih = np.clip(
+                        np.searchsorted(rh_axis, rh_t), 0, rh_axis.size - 1
                     )
-                    Maps = Maps[::ratio_vectors, ::ratio_vectors]
-                    if rescale_vaxis:
-                        pos_y *= aniso_param
+                    iv = np.clip(
+                        np.searchsorted(rv_axis, rv_t), 0, rv_axis.size - 1
+                    )
+
+                    j_h_plot = j_h_plot[iv, ih]
+                    j_v_plot = j_v_plot[iv, ih]
+                    Maps = Maps[iv, ih]
                 if axes is None:
                     quiv = ax.quiver(
                         pos_x,
@@ -1159,7 +1184,7 @@ class KolmoLaw(SpecificOutput):
                     x_axis,
                     y_axis,
                     divJ,
-                    levels=[0.9, 1.1],
+                    levels=[min_iso, max_iso],
                     colors="r",
                     linestyles="--",
                     linewidths=1.0,
@@ -1236,7 +1261,8 @@ class KolmoLaw(SpecificOutput):
                 RV_label = r"$r_v/\eta$"
                 ax.set_ylim(ymin=axis_min, ymax=axis_max)
                 if rescale_vaxis:
-                    RV_label = r"$\alpha r_v/\eta$"
+                    if aniso_param != 1:
+                        RV_label = r"$\alpha r_v/\eta$"
                     ax.set_ylim(
                         ymin=axis_min * aniso_param, ymax=axis_max * aniso_param
                     )
