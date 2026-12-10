@@ -107,6 +107,8 @@ else:
     if nz == 640:
       if "18-09-46" in simu_path.name:
         tmin = 11
+      elif "2026-11-23" in simu_path.name:
+        tmin = 15.2
       else:
         tmin = 11.5
     elif nz == 1024:
@@ -114,7 +116,15 @@ else:
   elif N == 2:
     tmin = 9
   elif N == 25:
-    tmin = 11.5
+    if nz == 1024:
+      tmin = 11.5
+    else:
+      tmin = 18.266
+  elif N == 15:
+    if nz == 1024:
+      tmin = 22
+    else:
+      tmin = 25
   elif N == 20:
     # tmin = 17.4
     tmin = 20
@@ -177,8 +187,9 @@ Here, we compute usefull quantities in the physical space.
 Longitudinal velocity component $v_x$ on a horizontal cut at $z = 0$: 
 
 ```{code-cell} ipython3
-fig, ax = sim.output.figure_axe()
-sim.output.phys_fields.plot(QUIVER=False, numfig=fig.number, type_plot="pcolor",equation="z=0")
+if nz != 1920:
+  fig, ax = sim.output.figure_axe()
+  sim.output.phys_fields.plot(QUIVER=False, numfig=fig.number, type_plot="pcolor",equation="z=0")
 # if SAVE:
 #   filename = graph_path / f"phys_field_z=0_{N}_{nx}.png"
 #   fig.savefig(filename, bbox_inches='tight', pad_inches=0, dpi=300)
@@ -187,22 +198,24 @@ sim.output.phys_fields.plot(QUIVER=False, numfig=fig.number, type_plot="pcolor",
 Longitudinal velocity component $v_x$ on a vertical cut at $y = 0$: 
 
 ```{code-cell} ipython3
-fig, ax = sim.output.figure_axe()
-sim.output.phys_fields.plot(equation="y=0", vmin=-5, vmax=5, QUIVER=False, numfig=fig.number, type_plot="pcolor")
-ax = fig.axes[0]
-actual_title = ax.get_title()
-first_row = actual_title.split('\n')[0]
-ax.set_title(f"{first_row}\n" + title_simul)
-if SAVE:
-  filename = graph_path / f"phys_field_y=0_{N}_{nx}.png"
-  fig.savefig(filename, bbox_inches='tight', pad_inches=0, dpi=300)
+if nz != 1920:
+  fig, ax = sim.output.figure_axe()
+  sim.output.phys_fields.plot(equation="y=0", vmin=-5, vmax=5, QUIVER=False, numfig=fig.number, type_plot="pcolor")
+  ax = fig.axes[0]
+  actual_title = ax.get_title()
+  first_row = actual_title.split('\n')[0]
+  ax.set_title(f"{first_row}\n" + title_simul)
+  if SAVE:
+    filename = graph_path / f"phys_field_y=0_{N}_{nx}.png"
+    fig.savefig(filename, bbox_inches='tight', pad_inches=0, dpi=300)
 ```
 
 vertical velocity component $v_z$ on a horizontal cut at $z = 0$: 
 
 ```{code-cell} ipython3
-fig, ax = sim.output.figure_axe()
-sim.output.phys_fields.plot(field="vz", QUIVER=False, numfig=fig.number, type_plot="pcolor",equation="z=0")
+if nz != 1920:
+  fig, ax = sim.output.figure_axe()
+  sim.output.phys_fields.plot(field="vz", QUIVER=False, numfig=fig.number, type_plot="pcolor",equation="z=0")
 # filename = graph_path / f"phys_field_z=0_{N}_{nx}.png"
 # fig.savefig(filename, bbox_inches='tight', pad_inches=0, dpi=300)
 ```
@@ -210,8 +223,9 @@ sim.output.phys_fields.plot(field="vz", QUIVER=False, numfig=fig.number, type_pl
 Longitudinal velocity component $v_z$ on a vertical cut at $y = 0$: 
 
 ```{code-cell} ipython3
-fig, ax = sim.output.figure_axe()
-sim.output.phys_fields.plot(field="vz", equation="y=0", QUIVER=False, numfig=fig.number, type_plot="pcolor")
+if nz != 1920:
+  fig, ax = sim.output.figure_axe()
+  sim.output.phys_fields.plot(field="vz", equation="y=0", QUIVER=False, numfig=fig.number, type_plot="pcolor")
 # filename = graph_path / f"phys_field_y=0_{N}_{nx}.png"
 # fig.savefig(filename, bbox_inches='tight', pad_inches=0, dpi=300)
 ```
@@ -221,22 +235,24 @@ sim.output.phys_fields.plot(field="vz", equation="y=0", QUIVER=False, numfig=fig
 Buoyancy $b$ on a horizontal cut at $z = 0$: 
 
 ```{code-cell} ipython3
-if N is not None:
-  fig, ax = sim.output.figure_axe()
-  sim.output.phys_fields.plot(field="b", QUIVER=False, numfig=fig.number, type_plot="pcolor",equation="z=0")
-# filename = graph_path / f"phys_field_z=0_{N}_{nx}.png"
-# fig.savefig(filename, bbox_inches='tight', pad_inches=0, dpi=300)
+if nz != 1920:
+  if N is not None:
+    fig, ax = sim.output.figure_axe()
+    sim.output.phys_fields.plot(field="b", QUIVER=False, numfig=fig.number, type_plot="pcolor",equation="z=0")
+  # filename = graph_path / f"phys_field_z=0_{N}_{nx}.png"
+  # fig.savefig(filename, bbox_inches='tight', pad_inches=0, dpi=300)
 ```
 
 Buoyancy $b$ on a vertical cut at $y = 0$: 
 
 ```{code-cell} ipython3
-if N is not None:
-  fig, ax = sim.output.figure_axe()
-  sim.output.phys_fields.plot(field="b", equation="y=0", QUIVER=False, numfig=fig.number, type_plot="pcolor")
-# if SAVE:
-#   filename = graph_path / f"phys_field_y=0_{N}_{nx}.png"
-#   fig.savefig(filename, bbox_inches='tight', pad_inches=0, dpi=300)
+if nz != 1920:
+  if N is not None:
+    fig, ax = sim.output.figure_axe()
+    sim.output.phys_fields.plot(field="b", equation="y=0", QUIVER=False, numfig=fig.number, type_plot="pcolor")
+  # if SAVE:
+  #   filename = graph_path / f"phys_field_y=0_{N}_{nx}.png"
+  #   fig.savefig(filename, bbox_inches='tight', pad_inches=0, dpi=300)
 ```
 
 
