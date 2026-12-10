@@ -793,6 +793,8 @@ class KolmoLaw(SpecificOutput):
         divJ=None,
         min_iso=0.9,
         max_iso=1.1,
+        r_inertial_min=None,
+        r_inertial_max=None,
         rescale_vaxis=False,
         normalization=None,
         cmap="plasma",
@@ -920,10 +922,26 @@ class KolmoLaw(SpecificOutput):
                 num_vectors = 12
             ratio_vectors = int(np.shape(RV_sub)[1] / num_vectors)
 
+        # if ani_param is None:
+        #     if divJ is None:
+        #         raise ValueError("divJ or ani_param should be not None")
+        #     inertial_range = (divJ >= min_iso) & (divJ <= max_iso)
+
+        use_r_range = r_inertial_min is not None and r_inertial_max is not None
+
         if ani_param is None:
-            if divJ is None:
-                raise ValueError("divJ or ani_param should be not None")
-            inertial_range = (divJ >= min_iso) & (divJ <= max_iso)
+            if use_r_range:
+                R_grid = np.hypot(RH[1:], RV[1:])
+                inertial_range = (R_grid >= r_inertial_min) & (
+                    R_grid <= r_inertial_max
+                )
+            elif divJ is not None:
+                inertial_range = (divJ >= min_iso) & (divJ <= max_iso)
+            else:
+                raise ValueError(
+                    "divJ, (r_inertial_min, r_inertial_max) or ani_param "
+                    "should be not None"
+                )
 
         def _plot(
             j_v,
@@ -992,6 +1010,8 @@ class KolmoLaw(SpecificOutput):
                 print(f"{aniso_param=}")
             else:
                 aniso_param = ani_param
+
+            alpha_ani = aniso_param if rescale_vaxis else 1.0
 
             if rescale_vaxis:
                 if aniso_param != 1:
@@ -1094,17 +1114,12 @@ class KolmoLaw(SpecificOutput):
                     RV_m = RV_sub[keep]
                     Maps = Maps[keep]
 
-                    alpha_ani = 1
-                    if rescale_vaxis:
-                        alpha_ani = aniso_param
                     R_full = np.sqrt(RH_m**2 + (alpha_ani * RV_m) ** 2)
                     Theta = np.arctan2(alpha_ani * RV_m, RH_m)
                     log_R = np.log10(R_full + 1e-14)
                     pos_x, pos_y = Theta, log_R
                     save_name_file += "_polar"
                 else:
-                    alpha_ani = aniso_param if rescale_vaxis else 1.0
-
                     angles_vec = np.radians(np.arange(5, 90, 5))
                     y_max = axis_max * alpha_ani
 
@@ -1169,7 +1184,30 @@ class KolmoLaw(SpecificOutput):
                         headaxislength=headaxislength,
                         label=r"$\mathbf{J}$",
                     )
-            if divJ is not None:
+            if use_r_range:
+                theta_arc = np.linspace(0, np.pi / 2, 200)
+                for i_arc, r_arc in enumerate(
+                    (r_inertial_min, r_inertial_max)
+                ):
+                    rh_arc = r_arc * np.cos(theta_arc)
+                    rv_arc = r_arc * np.sin(theta_arc)
+                    if polar:
+                        x_arc = np.arctan2(alpha_ani * rv_arc, rh_arc)
+                        y_arc = np.log10(
+                            np.hypot(rh_arc, alpha_ani * rv_arc) + 1e-14
+                        )
+                    else:
+                        x_arc = rh_arc
+                        y_arc = alpha_ani * rv_arc
+                    ax.plot(
+                        x_arc,
+                        y_arc,
+                        color="saddlebrown",
+                        linestyle="--",
+                        linewidth=1.0,
+                        label="I-R" if i_arc == 0 else None,
+                    )
+            elif divJ is not None:
                 if polar:
                     x_axis = np.arctan2(alpha_ani * RV[1:], RH[1:])
                     y_axis = np.log10(
@@ -1335,6 +1373,8 @@ class KolmoLaw(SpecificOutput):
         isolines=False,
         min_iso=0.9,
         max_iso=1.1,
+        r_inertial_min=None,
+        r_inertial_max=None,
         epsilon=None,
         cmap="plasma",
         save=False,
@@ -1528,6 +1568,26 @@ class KolmoLaw(SpecificOutput):
                     ax.clabel(cs, inline=True, fontsize="small", fmt="%.1f")
                     inertial_range = (j_l >= min_iso) & (j_l <= max_iso)
                     print(f"{inertial_range=}")
+                if r_inertial_min is not None and r_inertial_max is not None:
+                    theta_arc = np.linspace(0, np.pi / 2, 200)
+                    for i_arc, r_arc in enumerate(
+                        (r_inertial_min, r_inertial_max)
+                    ):
+                        rh_arc = r_arc * np.cos(theta_arc)
+                        rv_arc = r_arc * np.sin(theta_arc)
+                        if polar:
+                            x_arc = np.arctan2(rv_arc, rh_arc)
+                            y_arc = np.log10(r_arc) * np.ones_like(theta_arc)
+                        else:
+                            x_arc, y_arc = rh_arc, rv_arc
+                        ax.plot(
+                            x_arc,
+                            y_arc,
+                            color="saddlebrown",
+                            linestyle="--",
+                            linewidth=1.0,
+                            label="I-R" if i_arc == 0 else None,
+                        )
                 ax.legend()
                 ax.set_thetamin(90 - 360 * disk)
                 ax.set_thetamax(90)
@@ -1592,6 +1652,26 @@ class KolmoLaw(SpecificOutput):
                         colors="none",
                         hatches=["///"],
                     )
+                if r_inertial_min is not None and r_inertial_max is not None:
+                    theta_arc = np.linspace(0, np.pi / 2, 200)
+                    for i_arc, r_arc in enumerate(
+                        (r_inertial_min, r_inertial_max)
+                    ):
+                        rh_arc = r_arc * np.cos(theta_arc)
+                        rv_arc = r_arc * np.sin(theta_arc)
+                        if polar:
+                            x_arc = np.arctan2(rv_arc, rh_arc)
+                            y_arc = np.log10(r_arc) * np.ones_like(theta_arc)
+                        else:
+                            x_arc, y_arc = rh_arc, rv_arc
+                        ax.plot(
+                            x_arc,
+                            y_arc,
+                            color="saddlebrown",
+                            linestyle="--",
+                            linewidth=1.0,
+                            label="I-R" if i_arc == 0 else None,
+                        )
                 ax.legend()
                 if logscale:
                     save_name_file += "_logscale"
