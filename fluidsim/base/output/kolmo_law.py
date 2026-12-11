@@ -2048,3 +2048,284 @@ class KolmoLaw(SpecificOutput):
         plt.show()
 
         return alpha_mean, uniform_region
+
+    def plot_JL_aniso_map(
+        self,
+        tmin=None,
+        tmax=None,
+        which_plot="J",
+        which_map="diff",
+        ani_param=1.0,
+        vmin=None,
+        vmax=None,
+        compensate=True,
+        logscale=True,
+        polar=False,
+        grid=False,
+        disk=0.25,
+        isolines=False,
+        epsilon=None,
+        cmap="plasma",
+        save=False,
+    ):
+        """Plot J_L projected on the isotropic or anisotropic radial direction.
+
+        The isotropic longitudinal component is the projection of J on
+        (r_h, r_v)/r; the anisotropic one is the projection on
+        (r_h, alpha*r_v)/sqrt(r_h**2 + alpha**2*r_v**2).
+
+        Parameters
+        ----------
+        tmin, tmax : float or None, default None
+            Time window over which the fields are averaged.
+        which_plot : str, default "J"
+            Field to use: "JK", "JP" or "J".
+        which_map : {"iso", "aniso", "diff"}, default "diff"
+            Quantity to plot: isotropic J_L, anisotropic J_L, or their
+            difference (aniso - iso).
+        ani_param : float, default 1.0
+            Anisotropy exponent alpha used for the anisotropic projection.
+        vmin, vmax : float or None, default None
+            Color limits; symmetric around zero by default for "diff".
+        compensate : bool, default True
+            Divide J_L by (r * epsilon), as in plot_radial_dependencies.
+        logscale : bool, default True
+            Use logarithmic axes (non-polar).
+        polar : bool, default False
+            Use log-polar axes.
+        grid : bool, default False
+            Show the grid on log-polar plots.
+        disk : float, default 0.25
+            Proportion of the log-polar disk.
+        isolines : bool, default False
+            Draw contour lines of the mapped field.
+        epsilon : float or None, default None
+            Dissipation rate; computed from spatial means if None.
+        cmap : str, default "plasma"
+            Colormap of the map.
+        save : bool, default False
+            Save the figure as a png.
+
+        Returns
+        -------
+        ndarray
+            The mapped field on the (r_h, r_v) grid.
+        """
+        self._raise_parallel_error("plot_JL_aniso_map")
+
+        state = self.sim.state
+        keys_state_phys = state.keys_state_phys
+        params = self.sim.params
+
+        dimless_num = self.sim.output.spatial_means.get_dimless_numbers_averaged(
+            tmin=tmin, tmax=tmax
+        )["dimensional"]
+        try:
+            eta = dimless_num["eta"]
+        except KeyError:
+            warn("KeyError: 'eta' not available; eta is set to unity")
+            eta = 1
+        if epsilon is None:
+            epsilon = dimless_num["epsK"]
+            if "b" in keys_state_phys:
+                epsilon += dimless_num["epsA"]
+
+        if "b" in keys_state_phys:
+            N = params.N
+            title = f"$N_x={params.oper.nx}, N={N}$"
+            l_O = np.sqrt(epsilon / N**3) / eta
+            EKh = dimless_num["EKh"]
+            u_h = np.sqrt(EKh)
+            L_b = u_h / N / eta
+            ani = True
+        else:
+            title = f"$N_x={params.oper.nx}$"
+            l_O = None
+            L_b = None
+            ani = False
+
+        EK = dimless_num["EKh"] + dimless_num["EKz"]
+        u_rms = np.sqrt(2 * EK / 3)
+        L_int = u_rms**3 / epsilon / eta
+        lambda_T = u_rms * np.sqrt(15 * params.nu_2 / epsilon) / eta
+
+        keys = ["Jh_k_hv", "Jv_k_hv"]
+        if "b" in keys_state_phys:
+            keys.extend(["Jh_p_hv", "Jv_p_hv"])
+
+        to_plot, _, _ = self.load_temp_average(keys, tmin, tmax)
+        with h5py.File(self.path_file, "r") as file:
+            rh_store = np.array(file["rh_store"])
+            rv_store = np.array(file["rv_store"])
+
+        RH, RV = np.meshgrid(rh_store, rv_store)
+        RH /= eta
+        RV /= eta
+
+        if which_plot in ("J", "JP") and "b" not in keys_state_phys:
+            which_plot = "JK"
+
+        match which_plot:
+            case "JK":
+                j_h = to_plot["Jh_k_hv"]
+                j_v = to_plot["Jv_k_hv"]
+                type_plot = "_K"
+            case "JP":
+                j_h = to_plot["Jh_p_hv"]
+                j_v = to_plot["Jv_p_hv"]
+                type_plot = "_P"
+            case "J":
+                j_h = to_plot["Jh_k_hv"] + to_plot["Jh_p_hv"]
+                j_v = to_plot["Jv_k_hv"] + to_plot["Jv_p_hv"]
+                type_plot = ""
+            case _:
+                raise ValueError(
+                    f"Field {which_plot} not available. "
+                    f"Available fields: {', '.join(keys)}"
+                )
+
+        alpha = ani_param
+        r_iso = np.hypot(RH, RV)
+        r_ani = np.sqrt(RH**2 + (alpha * RV) ** 2)
+
+        with np.errstate(divide="ignore", invalid="ignore"):
+            JL_iso = (j_h * RH + j_v * RV) / r_iso
+            JL_ani = (j_h * RH + alpha * j_v * RV) / r_ani
+            if compensate:
+                JL_iso = -JL_iso / (r_iso * epsilon)
+                JL_ani = -JL_ani / (r_ani * epsilon)
+
+        match which_map:
+            case "iso":
+                field = JL_iso
+                label = rf"$-J{type_plot}_L$"
+                save_name_file = f"JL{type_plot}_iso_map"
+            case "aniso":
+                field = JL_ani
+                label = rf"$-J{type_plot}_{{L,aniso}}$"
+                save_name_file = f"JL{type_plot}_aniso_map"
+            case "diff":
+                field = JL_ani - JL_iso
+                label = rf"$-J{type_plot}_{{L,aniso}} + J{type_plot}_L$"
+                save_name_file = f"JL{type_plot}_diff_map"
+            case _:
+                raise ValueError(
+                    f"which_map {which_map} not available. "
+                    'Available: "iso", "aniso", "diff".'
+                )
+        field = np.where(np.isfinite(field), field, np.nan)
+
+        if which_map == "diff" and vmin is None and vmax is None:
+            vlim = np.nanpercentile(np.abs(field), 98)
+            vmin, vmax = -vlim, vlim
+            if cmap == "plasma":
+                cmap = "RdBu_r"
+
+        full_title = f"{label}$(r_h,r_v)$, {title}"
+        if alpha != 1:
+            full_title += rf", $\alpha = {round(alpha, 2)}$"
+        if compensate:
+            full_title = full_title.replace(
+                "$(r_h,r_v)$", r"$(r_h,r_v)/r\epsilon$"
+            )
+
+        axis_min = 1 if logscale else 0
+        axis_max = 400
+
+        if polar:
+            save_name_file += "_polar"
+            R = np.hypot(RH[1:], RV[1:])
+            Theta = np.arctan2(RV[1:], RH[1:])
+            log_R = np.log10(R + 1e-14)
+
+            fig, ax = plt.subplots(subplot_kw={"projection": "polar"})
+            im = ax.pcolormesh(
+                Theta, log_R, field[1:], cmap=cmap, vmin=vmin, vmax=vmax
+            )
+            fig.colorbar(im, ax=ax)
+
+            r_ticks = [1, 10, 100]
+            ax.set_rticks([np.log10(r) for r in r_ticks])
+            ax.set_yticklabels([str(r) for r in r_ticks])
+            theta_mid = np.radians(90 - (360 + 40) * disk)
+            r_mid = (
+                np.log10(axis_min if axis_min > 0 else 1) + np.log10(axis_max)
+            ) / 2
+            ax.text(
+                theta_mid,
+                r_mid,
+                r"$r/\eta$",
+                fontsize="x-large",
+                ha="center",
+                va="center",
+                rotation=0,
+            )
+            ax.grid(grid)
+            self._plot_scales(
+                ax,
+                eta,
+                l_O,
+                L_int,
+                L_b,
+                lambda_T,
+                axis_min,
+                axis_max,
+                dim=2,
+                ani=ani,
+                logscale=logscale,
+                polar=polar,
+            )
+            ax.legend()
+            ax.set_thetamin(90 - 360 * disk)
+            ax.set_thetamax(90)
+            ax.set_rmin(np.log10(1))
+            ax.set_rmax(np.log10(axis_max))
+        else:
+            fig, ax = self.output.figure_axe()
+            im = ax.pcolormesh(
+                RH[1:], RV[1:], field[1:], cmap=cmap, vmin=vmin, vmax=vmax
+            )
+            fig.colorbar(im, ax=ax)
+            ax.set_xlabel(r"$r_h/\eta$", fontsize="x-large")
+            ax.set_ylabel(r"$r_v/\eta$", fontsize="x-large")
+            ax.set_aspect("equal", "box")
+            self._plot_scales(
+                ax,
+                eta,
+                l_O,
+                L_int,
+                L_b,
+                lambda_T,
+                axis_min,
+                axis_max,
+                dim=2,
+                ani=ani,
+                logscale=logscale,
+            )
+            if isolines:
+                save_name_file += "_isolines"
+                cs = ax.contour(
+                    RH[1:],
+                    RV[1:],
+                    field[1:],
+                    levels=8,
+                    colors="k",
+                    linewidths=0.5,
+                )
+                ax.clabel(cs, inline=True, fontsize="small", fmt="%.2f")
+            ax.legend()
+            if logscale:
+                save_name_file += "_logscale"
+                ax.set_xscale("log")
+                ax.set_yscale("log")
+            ax.set_xlim(xmin=axis_min, xmax=axis_max)
+            ax.set_ylim(ymin=axis_min, ymax=axis_max)
+
+        ax.set_title(full_title, fontsize="x-large")
+        plt.tight_layout()
+        if save:
+            save_name_file += ".png"
+            plt.savefig(save_name_file, dpi=300)
+        plt.show()
+
+        return field
