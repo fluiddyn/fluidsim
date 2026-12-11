@@ -528,6 +528,7 @@ class KolmoLaw(SpecificOutput):
         which_plot="div_J",
         epsilon=None,
         save=False,
+        use_title=True,
     ):
         """Plot radial dependencies of Kolmogorov law quantities.
 
@@ -639,9 +640,10 @@ class KolmoLaw(SpecificOutput):
                 ax1.plot(
                     r_store[1:] / eta, Jl_k_th[1:], "g--", label="4/3 theoretical"
                 )
-                ax1.set_title(
-                    f"$-J_L(r)/r\\epsilon$, {title}", fontsize="x-large"
-                )
+                if use_title:
+                    ax1.set_title(
+                        f"$-J_L(r)/r\\epsilon$, {title}", fontsize="x-large"
+                    )
                 ax1.set_xlabel(r"$r/\eta$", fontsize="x-large")
                 ax1.set_xscale("log")
                 ax1.set_yscale("log")
@@ -694,10 +696,11 @@ class KolmoLaw(SpecificOutput):
                     "g--",
                     label="1 theoretical",
                 )
-                ax2.set_title(
-                    f"$-\\nabla \\cdot J_L(r)/4\\epsilon$, {title}",
-                    fontsize="x-large",
-                )
+                if use_title:
+                    ax2.set_title(
+                        f"$-\\nabla \\cdot J_L(r)/4\\epsilon$, {title}",
+                        fontsize="x-large",
+                    )
                 ax2.set_xlabel(r"$r/\eta$", fontsize="x-large")
                 ax2.set_xscale("log")
                 ax2.set_yscale("log")
@@ -744,10 +747,11 @@ class KolmoLaw(SpecificOutput):
                     label="22/3 theoretical",
                 )
                 ax3.plot(r_store[1:] / eta, EK_array[1:], "k--", label=r"$E_K$")
-                ax3.set_title(
-                    f"$S_2(r)/(r^{{2/3}}\\epsilon^{{2/3}})$, {title}",
-                    fontsize="x-large",
-                )
+                if use_title:
+                    ax3.set_title(
+                        f"$S_2(r)/(r^{{2/3}}\\epsilon^{{2/3}})$, {title}",
+                        fontsize="x-large",
+                    )
                 ax3.set_xlabel(r"$r/\eta$", fontsize="x-large")
                 ax3.set_xscale("log")
                 ax3.set_yscale("log")
@@ -954,6 +958,7 @@ class KolmoLaw(SpecificOutput):
             axes=axes,
             ani_param=ani_param,
             num_vectors=num_vectors,
+            use_title=True,
         ):
             full_title = rf"$\mathbf{{J}}{type_plot}(r_h,r_v)/4\epsilon$, {title}"
             if rescale_vaxis:
@@ -1026,7 +1031,8 @@ class KolmoLaw(SpecificOutput):
                 norm_th = np.sqrt(J_h_theory**2 + J_v_theory**2)
                 norm_th = np.where(norm_th != 0, norm_th, 1e-10)
 
-            ax.set_title(full_title, fontsize="x-large")
+            if use_title:
+                ax.set_title(full_title, fontsize="x-large")
 
             if theory:
                 save_name_file += "_with_theory"
@@ -1376,6 +1382,7 @@ class KolmoLaw(SpecificOutput):
         epsilon=None,
         cmap="plasma",
         save=False,
+        use_title=True,
     ):
         """Plot azimuthal (rho, z) dependencies of Kolmogorov law quantities.
 
@@ -1677,7 +1684,8 @@ class KolmoLaw(SpecificOutput):
                     ax.set_yscale("log")
                 ax.set_xlim(xmin=axis_min, xmax=axis_max)
                 ax.set_ylim(ymin=axis_min, ymax=axis_max)
-            ax.set_title(full_title, fontsize="x-large")
+            if use_title:
+                ax.set_title(full_title, fontsize="x-large")
             plt.tight_layout()
             if save:
                 save_name_file += ".png"
@@ -1786,6 +1794,7 @@ class KolmoLaw(SpecificOutput):
         epsilon=None,
         cmap="plasma",
         save=False,
+        use_title=True,
     ):
         """Plot the local anisotropy exponent alpha(r_h, r_v).
 
@@ -2040,7 +2049,8 @@ class KolmoLaw(SpecificOutput):
             ax.set_xlim(xmin=axis_min, xmax=axis_max)
             ax.set_ylim(ymin=axis_min, ymax=axis_max)
 
-        ax.set_title(full_title, fontsize="x-large")
+        if use_title:
+            ax.set_title(full_title, fontsize="x-large")
         plt.tight_layout()
         if save:
             save_name_file += ".png"
@@ -2067,6 +2077,7 @@ class KolmoLaw(SpecificOutput):
         epsilon=None,
         cmap="plasma",
         save=False,
+        use_title=True,
     ):
         """Plot J_L projected on the isotropic or anisotropic radial direction.
 
@@ -2321,7 +2332,8 @@ class KolmoLaw(SpecificOutput):
             ax.set_xlim(xmin=axis_min, xmax=axis_max)
             ax.set_ylim(ymin=axis_min, ymax=axis_max)
 
-        ax.set_title(full_title, fontsize="x-large")
+        if use_title:
+            ax.set_title(full_title, fontsize="x-large")
         plt.tight_layout()
         if save:
             save_name_file += ".png"
