@@ -661,7 +661,7 @@ class KolmoLaw(SpecificOutput):
                 )
                 ax1.legend()
                 ax1.set_xlim(xmax=1e3)
-                ax1.set_ylim(ymin=1e-2)
+                ax1.set_ylim(ymin=1e-1)
                 plt.tight_layout()
                 if save:
                     plt.savefig("J_L_r_compensate.png", dpi=300)
@@ -718,7 +718,7 @@ class KolmoLaw(SpecificOutput):
                 )
                 ax2.legend()
                 ax2.set_xlim(xmax=1e3)
-                ax2.set_ylim(ymin=1e-2)
+                ax2.set_ylim(ymin=1e-1)
                 plt.tight_layout()
                 if save:
                     plt.savefig("divJ_L_r_comp.png", dpi=300)
@@ -795,6 +795,7 @@ class KolmoLaw(SpecificOutput):
         theory=False,
         ani_param=1,
         divJ=None,
+        i_r=None,
         min_iso=0.9,
         max_iso=1.1,
         r_inertial_min=None,
@@ -803,6 +804,7 @@ class KolmoLaw(SpecificOutput):
         normalization=None,
         cmap="plasma",
         save=False,
+        use_title=True,
     ):
         """Plot vector field of J in (rho, z) plane.
 
@@ -933,7 +935,7 @@ class KolmoLaw(SpecificOutput):
 
         use_r_range = r_inertial_min is not None and r_inertial_max is not None
 
-        if ani_param is None:
+        if ani_param is None and i_r is None:
             if use_r_range:
                 R_grid = np.hypot(RH[1:], RV[1:])
                 inertial_range = (R_grid >= r_inertial_min) & (
@@ -943,9 +945,12 @@ class KolmoLaw(SpecificOutput):
                 inertial_range = (divJ >= min_iso) & (divJ <= max_iso)
             else:
                 raise ValueError(
-                    "divJ, (r_inertial_min, r_inertial_max) or ani_param "
+                    "divJ, (r_inertial_min, r_inertial_max), ani_param or inertial_range "
                     "should be not None"
                 )
+
+        if i_r is not None:
+            inertial_range = i_r[1:] if i_r.shape[0] == RH.shape[0] else i_r
 
         def _plot(
             j_v,
@@ -958,11 +963,16 @@ class KolmoLaw(SpecificOutput):
             axes=axes,
             ani_param=ani_param,
             num_vectors=num_vectors,
-            use_title=True,
         ):
-            full_title = rf"$\mathbf{{J}}{type_plot}(r_h,r_v)/4\epsilon$, {title}"
+            if use_title:
+                tmp_title = rf", {title}"
+            else:
+                tmp_title = ""
+            full_title = (
+                rf"$\mathbf{{J}}{type_plot}(r_h,r_v)/4\epsilon${tmp_title}"
+            )
             if rescale_vaxis:
-                full_title = rf"$\mathbf{{J}}{type_plot}(r_h,r_v)/(4\epsilon \| \mathbf{{J}}_{{th}} \|)$, {title}"
+                full_title = rf"$\mathbf{{J}}{type_plot}(r_h,r_v)/(4\epsilon \| \mathbf{{J}}_{{th}} \|)${tmp_title}"
             save_name_file = f"J{type_plot}_vector_hv"
 
             if axes is None:
@@ -974,8 +984,8 @@ class KolmoLaw(SpecificOutput):
                 cmap_obj = plt.get_cmap(cmap).copy()
             else:
                 ax = axes
-            width = 0.002
-            headwidth = 4.5
+            width = 0.003
+            headwidth = 4.6
             headlength = 3.5
             headaxislength = 2.5
             scale = None
@@ -1009,7 +1019,7 @@ class KolmoLaw(SpecificOutput):
                             )
                     return result
 
-                alphas = np.linspace(-1.0, 1.0, 10000)
+                alphas = np.linspace(-1.5, 1.5, 10000)
                 scores = np.array([chi2(a) for a in alphas])
                 aniso_param = alphas[np.argmin(scores)]
                 print(f"{aniso_param=}")
@@ -1031,8 +1041,7 @@ class KolmoLaw(SpecificOutput):
                 norm_th = np.sqrt(J_h_theory**2 + J_v_theory**2)
                 norm_th = np.where(norm_th != 0, norm_th, 1e-10)
 
-            if use_title:
-                ax.set_title(full_title, fontsize="x-large")
+            ax.set_title(full_title, fontsize="x-large")
 
             if theory:
                 save_name_file += "_with_theory"
@@ -1211,7 +1220,7 @@ class KolmoLaw(SpecificOutput):
                         linewidth=1.0,
                         label="I-R" if i_arc == 0 else None,
                     )
-            elif divJ is not None:
+            elif divJ is not None or i_r is not None:
                 if polar:
                     x_axis = np.arctan2(alpha_ani * RV[1:], RH[1:])
                     y_axis = np.log10(
@@ -1222,15 +1231,27 @@ class KolmoLaw(SpecificOutput):
                     y_axis = RV[1:]
                 if rescale_vaxis and not polar:
                     y_axis *= aniso_param
-                ax.contour(
-                    x_axis,
-                    y_axis,
-                    divJ,
-                    levels=[min_iso, max_iso],
-                    colors="r",
-                    linestyles="--",
-                    linewidths=1.0,
-                )
+                if divJ is not None:
+                    ax.contour(
+                        x_axis,
+                        y_axis,
+                        divJ,
+                        levels=[min_iso, max_iso],
+                        colors="r",
+                        linestyles="--",
+                        linewidths=1.0,
+                    )
+                else:
+                    ax.contour(
+                        x_axis,
+                        y_axis,
+                        inertial_range.astype(float),
+                        levels=[0.5],
+                        colors="saddlebrown",
+                        linestyle="--",
+                        linewidth=1.0,
+                        label="I-R",
+                    )
             self._plot_scales(
                 ax,
                 eta,
@@ -1487,13 +1508,17 @@ class KolmoLaw(SpecificOutput):
         def _plot(
             j_l, cmap, vmin, vmax, type_plot="K", divergence=False, polar=False
         ):
+            if use_title:
+                tmp_title = rf", {title}"
+            else:
+                tmp_title = ""
             coma = ""
             if type_plot != "":
                 coma = ","
-            full_title = f"$-\\mathbf{{J}}_{{{type_plot}{coma}L}}(r_h,r_v)/r\\epsilon$, {title}"
+            full_title = f"$-\\mathbf{{J}}_{{{type_plot}{coma}L}}(r_h,r_v)/r\\epsilon{tmp_title}"
             save_name_file = f"J{type_plot}_L_hv"
             if divergence:
-                full_title = f"$-\\nabla \\cdot \\mathbf{{J}}_{{{type_plot}}}(r_h,r_v)/4\\epsilon$, {title}"
+                full_title = f"$-\\nabla \\cdot \\mathbf{{J}}_{{{type_plot}}}(r_h,r_v)/4\\epsilon${tmp_title}"
                 save_name_file = f"divJ{type_plot}_hv"
             axis_min = 0
             if logscale:
@@ -1684,8 +1709,7 @@ class KolmoLaw(SpecificOutput):
                     ax.set_yscale("log")
                 ax.set_xlim(xmin=axis_min, xmax=axis_max)
                 ax.set_ylim(ymin=axis_min, ymax=axis_max)
-            if use_title:
-                ax.set_title(full_title, fontsize="x-large")
+            ax.set_title(full_title, fontsize="x-large")
             plt.tight_layout()
             if save:
                 save_name_file += ".png"
@@ -1784,8 +1808,13 @@ class KolmoLaw(SpecificOutput):
         tmax=None,
         which_plot="J",
         vmin=0.0,
-        vmax=2.0,
+        vmax=1.0,
         tol=0.1,
+        divJ=None,
+        min_iso=0.9,
+        max_iso=1.1,
+        r_inertial_min=None,
+        r_inertial_max=None,
         logscale=True,
         polar=False,
         grid=False,
@@ -1919,13 +1948,21 @@ class KolmoLaw(SpecificOutput):
         axis_min = 1 if logscale else 0
         axis_max = 400
 
-        # uniform region, restricted to the plotted window
         inside = (
             (RH >= axis_min)
             & (RH <= axis_max)
             & (np.abs(RV) >= axis_min)
             & (np.abs(RV) <= axis_max)
         )
+
+        use_r_range = r_inertial_min is not None and r_inertial_max is not None
+        if use_r_range:
+            R_grid = np.hypot(RH, RV)
+            inside &= (R_grid >= r_inertial_min) & (R_grid <= r_inertial_max)
+        elif divJ is not None:
+            divJ_full = np.vstack([np.zeros((1, divJ.shape[1])), divJ])
+            inside &= (divJ_full >= min_iso) & (divJ_full <= max_iso)
+
         alpha_in = np.where(inside, alpha_map, np.nan)
         alpha_med = np.nanmedian(alpha_in)
         uniform_region = (
@@ -1934,8 +1971,12 @@ class KolmoLaw(SpecificOutput):
         alpha_mean = np.nanmean(np.where(uniform_region, alpha_in, np.nan))
         print(f"{alpha_med=}, {alpha_mean=}, npoints={uniform_region.sum()}")
 
+        if use_title:
+            tmp_title = rf", {title}"
+        else:
+            tmp_title = ""
         full_title = (
-            rf"$\alpha{type_plot}(r_h,r_v)$, {title}"
+            rf"$\alpha(r_h,r_v)${tmp_title}"
             rf", $\langle\alpha\rangle = {round(alpha_mean, 2)}$"
         )
         save_name_file = f"alpha{type_plot}_map"
@@ -2049,8 +2090,7 @@ class KolmoLaw(SpecificOutput):
             ax.set_xlim(xmin=axis_min, xmax=axis_max)
             ax.set_ylim(ymin=axis_min, ymax=axis_max)
 
-        if use_title:
-            ax.set_title(full_title, fontsize="x-large")
+        ax.set_title(full_title, fontsize="x-large")
         plt.tight_layout()
         if save:
             save_name_file += ".png"
@@ -2196,28 +2236,31 @@ class KolmoLaw(SpecificOutput):
                 )
 
         alpha = ani_param
-        r_iso = np.hypot(RH, RV)
-        r_ani = np.sqrt(RH**2 + (alpha * RV) ** 2)
+        r_iso_eta = np.hypot(RH, RV)
+        r_ani_eta = np.sqrt(RH**2 + (alpha * RV) ** 2)
 
         with np.errstate(divide="ignore", invalid="ignore"):
-            JL_iso = (j_h * RH + j_v * RV) / r_iso
-            JL_ani = (j_h * RH + alpha * j_v * RV) / r_ani
+            JL_iso = (j_h * RH + j_v * RV) / r_iso_eta
+            JL_ani = (j_h * RH + alpha * j_v * RV) / r_ani_eta
             if compensate:
-                JL_iso = -JL_iso / (r_iso * epsilon)
-                JL_ani = -JL_ani / (r_ani * epsilon)
+                JL_iso = -JL_iso / (r_iso_eta * eta * epsilon)
+                JL_ani = -JL_ani / (r_ani_eta * eta * epsilon)
+
+        sub = type_plot.lstrip("_")
+        coma = "," if sub else ""
 
         match which_map:
             case "iso":
                 field = JL_iso
-                label = rf"$-J{type_plot}_L$"
+                label = rf"$-J_{{{sub}{coma}L}}$"
                 save_name_file = f"JL{type_plot}_iso_map"
             case "aniso":
                 field = JL_ani
-                label = rf"$-J{type_plot}_{{L,aniso}}$"
+                label = rf"$-J_{{{sub}{coma}L,aniso}}$"
                 save_name_file = f"JL{type_plot}_aniso_map"
             case "diff":
                 field = JL_ani - JL_iso
-                label = rf"$-J{type_plot}_{{L,aniso}} + J{type_plot}_L$"
+                label = rf"$-\left(J_{{{sub}{coma}L,aniso}} - J_{{{sub}{coma}L}}\right)$"
                 save_name_file = f"JL{type_plot}_diff_map"
             case _:
                 raise ValueError(
@@ -2232,7 +2275,11 @@ class KolmoLaw(SpecificOutput):
             if cmap == "plasma":
                 cmap = "RdBu_r"
 
-        full_title = f"{label}$(r_h,r_v)$, {title}"
+        if use_title:
+            tmp_title = rf", {title}"
+        else:
+            tmp_title = ""
+        full_title = f"{label}$(r_h,r_v)${tmp_title}"
         if alpha != 1:
             full_title += rf", $\alpha = {round(alpha, 2)}$"
         if compensate:
@@ -2332,8 +2379,7 @@ class KolmoLaw(SpecificOutput):
             ax.set_xlim(xmin=axis_min, xmax=axis_max)
             ax.set_ylim(ymin=axis_min, ymax=axis_max)
 
-        if use_title:
-            ax.set_title(full_title, fontsize="x-large")
+        ax.set_title(full_title, fontsize="x-large")
         plt.tight_layout()
         if save:
             save_name_file += ".png"
